@@ -126,6 +126,24 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
 .infos dl{margin:0 0 16px}
 .infos dt{font-weight:800;margin-top:12px}
 .infos dd{margin:2px 0 0;font-size:15px;color:var(--soft)}
+.cat li{list-style:none}
+.cat ul{padding-left:0}
+.mailtri{display:block;width:100%;background:none;color:var(--soft);font:inherit;font-size:14px;font-weight:500;text-align:left;padding:7px 0;min-height:0;border-radius:0;border-top:1px dashed var(--line)}
+.mailtri b{color:var(--ink);font-weight:700}
+.mailtri em{font-style:normal;color:var(--ok);font-weight:700}
+.corriger{padding:12px;margin:4px 0 10px;border-radius:14px;background:var(--card)}
+select,input[type=email]{font:inherit;font-size:16px;width:100%;min-height:48px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:6px 0}
+label.opt{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:8px 0}
+label.opt input{width:22px;height:22px;flex:none;margin:0;accent-color:#101418}
+.regle{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.regle b{display:block;overflow-wrap:anywhere}
+.regle span{font-size:14px;color:var(--soft)}
+.regle button{width:auto;min-height:40px;font-size:14px;padding:6px 12px}
+.sugg{background:var(--card);border-radius:14px;padding:4px 12px;margin-bottom:10px}
+.sugg .regle:first-child{border-top:0}
+.ajout{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:8px}
+.ajout summary{list-style:none;padding:12px 0;font-weight:700;cursor:pointer}
+.ajout summary::-webkit-details-marker{display:none}
 .banniere{margin-top:14px;justify-content:space-between;font-size:16px}
 @media(prefers-reduced-motion:no-preference){.slab,.msg{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}.encours i{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
 </style>
@@ -176,7 +194,7 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
 
     <section id="dernier" hidden>
       <h2 id="derniertitre">Dernier tri</h2>
-      <p class="soft" style="margin-top:-6px">C'est l'historique du tri : un mail supprimé ensuite (par un ménage, par exemple) reste listé ici.</p>
+      <p class="soft" style="margin-top:-6px">Touche un mail mal rangé pour le corriger. C'est un historique : un mail supprimé ensuite reste listé ici.</p>
       <div id="cats"></div>
     </section>
 
@@ -200,6 +218,23 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
     <p class="rappel">Rappel : <b class="pj">jaune</b> = payant (tu vois toujours le prix avant), <b class="pg">gris</b> = gratuit.</p>
     <div class="tuiles" id="tuiles"></div>
     <div id="msgcmd" class="msg" hidden></div>
+
+    <section id="sregles">
+      <h2>Règles fixes</h2>
+      <p class="soft" style="margin-top:-4px">Un expéditeur va toujours dans la même catégorie, sans passer par Claude : c'est gratuit et ça baisse le prix des tris.</p>
+      <div id="suggestions"></div>
+      <div id="regles"></div>
+      <details class="ajout">
+        <summary>Ajouter une règle</summary>
+        <form id="formregle">
+          <input id="rexp" type="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="adresse@exemple.fr ou @exemple.fr" aria-label="Expéditeur">
+          <select id="rcat" aria-label="Catégorie"></select>
+          <button class="go" type="submit">Créer la règle</button>
+        </form>
+      </details>
+      <div id="msgregle" class="msg" hidden></div>
+    </section>
+
     <details class="infos">
       <summary>Comment ça marche ?</summary>
       <div id="infos"></div>
@@ -228,7 +263,7 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
   const AUTO = "tri-mails-auto";
   // Numéro de version de cette page, identique à celui de version.txt à côté d'elle. Si
   // l'iPhone affiche une vieille copie, la page le voit et se recharge toute seule.
-  const VERSION = "2026-12-13-6";
+  const VERSION = "2026-12-13-7";
   const $ = id => document.getElementById(id);
 
   // Les commandes de l'assistant. « payant » : on demande d'abord le prix (gratuit).
@@ -322,6 +357,10 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
   let resultat = "";     // dernier compte rendu du robot, gardé à l'écran
   let suivi = 0;         // actualisations automatiques restantes après une action
   let onglet = "accueil";
+  let cats = [];         // tes catégories (categories.json)
+  let mesRegles = [];    // tes règles fixes (data/regles.json)
+  let lignesJournal = [];
+  const envoyes = {};    // corrections et règles envoyées, affichées en attendant le prochain chargement
 
   // ---------- Écrans et onglets ----------
   function montrer(v) {
@@ -354,13 +393,17 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
     if ($("onglets").hidden) montrer(onglet);
     $("maj").textContent = "Mise à jour…";
     try {
-      const [tickets, depenses, config, runs, journal] = await Promise.all([
+      const [tickets, depenses, config, runs, journal, categoriesJson, reglesJson] = await Promise.all([
         gh("/issues?state=open&per_page=50"),
         fichier("data/depenses.json").catch(() => ({})),
         fichier("config.json").catch(() => ({})),
         gh("/actions/runs?per_page=10").catch(() => null),
-        fichier("data/journal.jsonl", true).catch(() => "")
+        fichier("data/journal.jsonl", true).catch(() => ""),
+        fichier("categories.json").catch(() => ({ categories: [] })),
+        fichier("data/regles.json").catch(() => [])
       ]);
+      cats = (categoriesJson.categories || []).map(c => c.chemin);
+      mesRegles = Array.isArray(reglesJson) ? reglesJson : [];
       const ouverts = tickets.filter(t => !t.pull_request);
       const a = t => etiquettes(t);
       const tri = ouverts.find(t => a(t).includes("a-valider-tri"));
@@ -371,6 +414,7 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
       afficherCarte();
       afficherTravail(runs);
       afficherDernierTri(journal);
+      afficherRegles();
       afficherBudget(depenses, config);
       afficherQuestions(questions);
       afficherCommandes(questions);
@@ -521,28 +565,164 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
   }
 
   // ---------- Dernier tri : où sont partis tes mails ----------
+  const nomCat = c => c === "__incertain__" ? "À trier" : c;
   function afficherDernierTri(texte) {
-    const lignes = String(texte || "").split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
-      .filter(l => l && l.date_tri && l.source !== "correction");
+    lignesJournal = String(texte || "").split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
+      .filter(l => l && l.date_tri);
+    // Une correction remplace la catégorie d'origine du même mail.
+    const corrige = {};
+    for (const l of lignesJournal) if (l.source === "correction") corrige[l.message_id] = l.categorie;
+    const lignes = lignesJournal.filter(l => l.source !== "correction");
     $("dernier").hidden = !lignes.length;
     if (!lignes.length) return;
-    // Les 24 h qui précèdent le dernier tri.
     const fin = new Date(Math.max(...lignes.map(l => new Date(l.date_tri))));
     const recents = lignes.filter(l => fin - new Date(l.date_tri) < 864e5);
     $("derniertitre").textContent = quand(fin) + " : " + recents.length + " mail" + (recents.length > 1 ? "s" : "") + " rangé" + (recents.length > 1 ? "s" : "");
     const groupes = {};
     for (const l of recents) {
-      const cat = l.categorie === "__incertain__" ? "À trier (l'assistant hésitait)" : l.categorie;
+      const cat = nomCat(envoyes[l.message_id] || corrige[l.message_id] || l.categorie);
       (groupes[cat] = groupes[cat] || []).push(l);
     }
     const tries = Object.entries(groupes).sort((a, b) => b[1].length - a[1].length);
     const max = tries[0][1].length;
-    $("cats").innerHTML = tries.map(([cat, ls]) =>
-      '<details class="cat"><summary><b>' + echap(cat) + '</b><span class="n">' + ls.length + '</span><span class="trait"><i style="width:' +
-      (ls.length / max * 100) + '%"></i></span></summary><ul>' +
-      ls.slice(0, 15).map(l => "<li>" + echap(l.nom_expediteur || l.expediteur) + " : " + echap(l.objet || "(sans objet)") + "</li>").join("") +
-      (ls.length > 15 ? "<li>et " + (ls.length - 15) + " autres</li>" : "") + "</ul></details>").join("");
+    const ouverts = [...document.querySelectorAll("details.cat[open]")].map(d => d.dataset.c);
+    const zone = $("cats");
+    zone.innerHTML = "";
+    for (const [cat, ls] of tries) {
+      const d = document.createElement("details");
+      d.className = "cat";
+      d.dataset.c = cat;
+      d.open = ouverts.includes(cat);
+      d.innerHTML = '<summary><b></b><span class="n"></span><span class="trait"><i></i></span></summary><ul></ul>';
+      d.querySelector("b").textContent = cat;
+      d.querySelector(".n").textContent = ls.length;
+      d.querySelector(".trait i").style.width = (ls.length / max * 100) + "%";
+      const ul = d.querySelector("ul");
+      for (const l of ls.slice(0, 30)) {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.className = "mailtri";
+        b.innerHTML = "<b></b> : <span></span>";
+        b.querySelector("b").textContent = l.nom_expediteur || l.expediteur;
+        b.querySelector("span").textContent = l.objet || "(sans objet)";
+        if (envoyes[l.message_id] || corrige[l.message_id]) b.insertAdjacentHTML("beforeend", " <em>corrigé</em>");
+        b.addEventListener("click", () => ouvrirCorrection(li, l, cat));
+        li.append(b);
+        ul.append(li);
+      }
+      if (ls.length > 30) ul.insertAdjacentHTML("beforeend", "<li>et " + (ls.length - 30) + " autres</li>");
+      zone.append(d);
+    }
   }
+
+  // Corriger un mail : choisir la bonne catégorie (et, en option, créer une règle).
+  function ouvrirCorrection(li, l, actuelle) {
+    const deja = li.querySelector(".corriger");
+    if (deja) { deja.remove(); return; }
+    const f = document.createElement("div");
+    f.className = "corriger";
+    f.innerHTML = '<b>Ranger plutôt dans :</b><select></select>' +
+      '<label class="opt"><input type="checkbox"><span></span></label>' +
+      '<button class="go" style="margin-top:6px">Corriger (gratuit)</button><div class="msg" hidden></div>';
+    const sel = f.querySelector("select");
+    for (const c of [...cats, "À trier"]) {
+      if (c === actuelle) continue;
+      const o = document.createElement("option");
+      o.value = o.textContent = c;
+      sel.append(o);
+    }
+    f.querySelector("label span").textContent = "Toujours ranger les mails de " + l.expediteur + " dans cette catégorie (règle fixe)";
+    const ok = f.querySelector("button");
+    ok.addEventListener("click", async () => {
+      const vers = sel.value;
+      const regle = f.querySelector("input").checked && vers !== "À trier";
+      ok.disabled = true;
+      try {
+        await lancerWorkflow("commande.yml", { commande: "corriger", compte: "outlook", confirmer: "non",
+          details: JSON.stringify({ message_id: l.message_id, vers, regle }) });
+        envoyes[l.message_id] = vers;
+        const m = f.querySelector(".msg");
+        m.hidden = false; m.className = "msg ok";
+        m.textContent = "C'est envoyé. L'assistant déplace le mail dans « " + vers + " » d'ici 1 minute" + (regle ? ", et crée la règle." : ".");
+        suivre();
+      } catch (e) {
+        const m = f.querySelector(".msg");
+        m.hidden = false; m.className = "msg err"; m.textContent = erreurTexte(e);
+        ok.disabled = false;
+      }
+    });
+    li.append(f);
+  }
+
+  // ---------- Règles fixes ----------
+  function ligneRegle(texte, sous, bouton, action) {
+    const d = document.createElement("div");
+    d.className = "regle";
+    d.innerHTML = "<div><b></b><span></span></div><button class=\"ghost\"></button>";
+    d.querySelector("b").textContent = texte;
+    d.querySelector("span").textContent = sous;
+    const b = d.querySelector("button");
+    b.textContent = bouton;
+    b.addEventListener("click", () => action(b));
+    return d;
+  }
+  async function envoyerRegle(details, b, texteOk) {
+    if (b) b.disabled = true;
+    try {
+      await lancerWorkflow("commande.yml", { commande: "regle", compte: "outlook", confirmer: "non", details: JSON.stringify(details) });
+      envoyes["regle:" + details.expediteur] = details.action;
+      message("msgregle", texteOk + " C'est pris en compte d'ici 1 minute.", "ok");
+      afficherRegles();
+      suivre();
+    } catch (e) {
+      message("msgregle", erreurTexte(e), "err");
+      if (b) b.disabled = false;
+    }
+  }
+  function afficherRegles() {
+    const zone = $("regles");
+    zone.innerHTML = "";
+    const actives = mesRegles.filter(r => envoyes["regle:" + r.expediteur] !== "supprimer");
+    for (const r of actives)
+      zone.append(ligneRegle(r.expediteur, "→ " + r.categorie, "Supprimer",
+        b => envoyerRegle({ action: "supprimer", expediteur: r.expediteur }, b, "Règle supprimée.")));
+    if (!actives.length) zone.innerHTML = '<p class="soft">Aucune règle pour l\'instant.</p>';
+    // Suggestions : un expéditeur rangé au moins 3 fois, toujours au même endroit, sans correction.
+    const parExp = {};
+    const corrige = new Set(lignesJournal.filter(l => l.source === "correction").map(l => l.expediteur));
+    for (const l of lignesJournal) {
+      if (l.source === "correction" || !l.expediteur) continue;
+      (parExp[l.expediteur] = parExp[l.expediteur] || []).push(l.categorie);
+    }
+    const avecRegle = new Set(mesRegles.map(r => r.expediteur));
+    const sugg = Object.entries(parExp)
+      .filter(([e, cs]) => cs.length >= 3 && new Set(cs).size === 1 && cs[0] !== "__incertain__" && cats.includes(cs[0])
+        && !avecRegle.has(e) && !corrige.has(e) && !envoyes["regle:" + e])
+      .sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+    const zs = $("suggestions");
+    zs.innerHTML = "";
+    if (sugg.length) {
+      const box = document.createElement("div");
+      box.className = "sugg";
+      box.insertAdjacentHTML("beforeend", '<p style="margin:10px 0 0;font-weight:800">Suggestions</p>');
+      for (const [e, cs] of sugg)
+        box.append(ligneRegle(e, "→ " + cs[0] + " (" + cs.length + " mails, toujours rangés là)", "Créer",
+          b => envoyerRegle({ action: "ajouter", expediteur: e, categorie: cs[0] }, b, "Règle créée.")));
+      zs.append(box);
+    }
+    const sel = $("rcat");
+    const avant = sel.value;
+    sel.innerHTML = "";
+    for (const c of cats) { const o = document.createElement("option"); o.value = o.textContent = c; sel.append(o); }
+    if (avant) sel.value = avant;
+  }
+  $("formregle").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const e = $("rexp").value.trim().toLowerCase();
+    if (!/^[^@\s]*@[^@\s]+\.[^@\s]+$/.test(e)) { message("msgregle", "Adresse invalide. Exemple : factures@edf.fr ou @edf.fr pour tout EDF.", "err"); return; }
+    envoyerRegle({ action: "ajouter", expediteur: e, categorie: $("rcat").value }, null, "Règle créée.");
+    $("rexp").value = "";
+  });
 
   // ---------- Questions de l'assistant (tickets), avec cases à cocher ----------
   function enLigne(s) {
@@ -705,6 +885,8 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
   }
   $("infos").innerHTML = "<dl>" + COMMANDES.map(c => "<dt>" + echap(c.court) + (c.payant ? " (payant)" : " (gratuit)") +
     "</dt><dd>" + echap(c.info) + "</dd>").join("") + "</dl>" +
+    '<dl><dt>Corriger un tri (gratuit)</dt><dd>Dans l\'Accueil, sous « Dernier tri », touche un mail mal rangé et choisis la bonne catégorie. L\'assistant le déplace et retient la correction pour mieux trier ensuite.</dd>' +
+    '<dt>Règles fixes (gratuit)</dt><dd>« Tel expéditeur va toujours dans telle catégorie ». Ces mails sont rangés sans Claude, donc ne coûtent rien. « @edf.fr » vaut pour toutes les adresses EDF.</dd></dl>' +
     '<p class="soft">Pour une commande payante, le bouton demande d\'abord le prix, sans rien dépenser. Le prix arrive dans Questions avec une case « Oui » : rien n\'est lancé tant que tu ne l\'as pas cochée et confirmée.</p>';
   function ouvrirQuestion(n) {
     montrer("questions");
