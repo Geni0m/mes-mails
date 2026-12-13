@@ -157,6 +157,7 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
 
     <section id="dernier" hidden>
       <h2 id="derniertitre">Dernier tri</h2>
+      <p class="soft" style="margin-top:-6px">C'est l'historique du tri : un mail supprimé ensuite (par un ménage, par exemple) reste listé ici.</p>
       <div id="cats"></div>
     </section>
 
@@ -488,7 +489,10 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
     const recents = lignes.filter(l => fin - new Date(l.date_tri) < 864e5);
     $("derniertitre").textContent = quand(fin) + " : " + recents.length + " mail" + (recents.length > 1 ? "s" : "") + " rangé" + (recents.length > 1 ? "s" : "");
     const groupes = {};
-    for (const l of recents) (groupes[l.categorie] = groupes[l.categorie] || []).push(l);
+    for (const l of recents) {
+      const cat = l.categorie === "__incertain__" ? "À trier (l'assistant hésitait)" : l.categorie;
+      (groupes[cat] = groupes[cat] || []).push(l);
+    }
     const tries = Object.entries(groupes).sort((a, b) => b[1].length - a[1].length);
     const max = tries[0][1].length;
     $("cats").innerHTML = tries.map(([cat, ls]) =>
