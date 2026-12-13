@@ -22,20 +22,26 @@
   - Elle n'appelle jamais Claude : l'afficher, demander un prix, lancer une commande
     gratuite ne coûtent rien. Ce qui est payant passe toujours par une case « Oui » et
     une deuxième confirmation qui redit le prix.
+  Trois onglets : Accueil (mails à trier, dernier tri, dépense), Questions (tickets de
+  l'assistant, à cocher ici), Outils (commandes gratuites et grand ménage payant).
 -->
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--soft:light-dark(#5b6670,#9aa6b1);--line:light-dark(#e3e7eb,#262d34);--card:light-dark(#f4f6f8,#171d23);--sun:#ffd84a;--sunink:#101418;--bad:light-dark(#b42318,#ff8a7a);--ok:light-dark(#1f7a4d,#6fd3a0)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--soft:light-dark(#5b6670,#9aa6b1);--line:light-dark(#e3e7eb,#262d34);--card:light-dark(#f4f6f8,#171d23);--bar:light-dark(rgba(255,255,255,.92),rgba(16,20,24,.92));--sun:#ffd84a;--sunink:#101418;--bad:light-dark(#b42318,#ff8a7a);--ok:light-dark(#1f7a4d,#6fd3a0)}
 *{box-sizing:border-box;min-width:0}
+html,body{overscroll-behavior-y:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) max(18px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(18px,env(safe-area-inset-left))}
-header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:18px}
+main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) max(18px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 96px) max(18px,env(safe-area-inset-left))}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px}
 h1{font-size:34px;line-height:1.05;margin:0;font-weight:800}
 h2{font-size:19px;margin:0 0 10px;font-weight:800}
 small,.soft{color:var(--soft);font-size:14px}
 .slab{background:var(--sun);color:var(--sunink);border-radius:22px;padding:22px 20px}
 .big{font-size:64px;line-height:1;font-weight:800;letter-spacing:-.02em}
+.big.mot{font-size:40px;letter-spacing:-.01em}
 .slab p{margin:6px 0 0;font-size:17px}
 .prix{font-size:22px;font-weight:800;margin-top:14px}
+.petit{color:#3a3f44;font-size:14px}
+.totaux{color:#3a3f44;font-size:14px;margin-top:12px;font-weight:700}
 .warn{margin-top:14px;padding:12px 14px;border-radius:14px;background:#101418;color:#ffd84a;font-weight:700;font-size:15px}
 button{font:inherit;font-weight:800;font-size:17px;border:0;border-radius:16px;min-height:52px;padding:12px 18px;width:100%;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center}
 .go{background:var(--ink);color:var(--bg);margin-top:14px}
@@ -45,7 +51,7 @@ button{font:inherit;font-weight:800;font-size:17px;border:0;border-radius:16px;m
 button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
 button:disabled{opacity:.55}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
-section{margin-top:30px}
+section{margin-top:28px}
 .bar{height:14px;border-radius:7px;background:var(--card);overflow:hidden;margin:10px 0 6px;border:1px solid var(--line)}
 .bar i{display:block;height:100%;background:var(--ink);border-radius:7px}
 .bar.haut i{background:var(--bad)}
@@ -55,11 +61,25 @@ section{margin-top:30px}
 .msg.ok{color:var(--ok)}
 input[type=password]{font:inherit;font-size:16px;width:100%;min-height:50px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:10px 0}
 a{color:inherit}
-footer{margin-top:30px;display:flex;gap:10px}
-footer button{font-size:15px;min-height:46px}
 [hidden]{display:none!important}
+#tirer{height:0;overflow:hidden;text-align:center;font-size:14px;font-weight:700;color:var(--soft);transition:height .2s}
+#tirer.vu{height:36px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bar);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px max(8px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 6px) max(8px,env(safe-area-inset-left));z-index:5}
+nav button{background:none;color:var(--soft);min-height:50px;flex-direction:column;gap:2px;font-size:12px;font-weight:700;padding:4px;border-radius:12px;position:relative}
+nav button svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-selected=true]{color:var(--ink)}
+.pastille{position:absolute;top:2px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--bad);color:#fff;font-size:12px;line-height:20px;font-weight:800}
 .encours{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--card);font-weight:700;font-size:15px;margin-top:14px}
 .encours i{width:10px;height:10px;border-radius:50%;background:var(--sun);flex:none;box-shadow:0 0 0 3px rgba(255,216,74,.35)}
+.cat{border-top:1px solid var(--line)}
+.cat:last-child{border-bottom:1px solid var(--line)}
+.cat summary{list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;cursor:pointer}
+.cat summary::-webkit-details-marker{display:none}
+.cat b{font-weight:700}
+.cat .n{font-weight:800}
+.cat .trait{grid-column:1/-1;height:6px;border-radius:3px;background:var(--card)}
+.cat .trait i{display:block;height:100%;border-radius:3px;background:var(--sun)}
+.cat ul{margin:0 0 12px;padding-left:18px;font-size:14px;color:var(--soft)}
 details.q{border-top:1px solid var(--line)}
 details.q:last-child{border-bottom:1px solid var(--line)}
 details.q summary{list-style:none;padding:14px 0;cursor:pointer;font-weight:700;display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
@@ -81,23 +101,26 @@ label.case input{width:24px;height:24px;flex:none;margin:1px 0 0;accent-color:#1
 label.case:has(input:checked){background:var(--sun);color:var(--sunink)}
 label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
 .lien{display:inline-block;margin-top:10px;font-size:14px;color:var(--soft)}
+.vide{padding:28px 0;text-align:center;color:var(--soft)}
+h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
 .cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
-.cmd:last-child{border-bottom:1px solid var(--line)}
 .cmd b{display:block}
 .cmd span{font-size:14px;color:var(--soft)}
 .cmd button{width:auto;min-height:44px;font-size:15px;padding:8px 14px;margin:0;white-space:nowrap}
 .cmd .payant{background:var(--sun);color:var(--sunink)}
+.reglages{margin-top:34px}
 @media(prefers-reduced-motion:no-preference){.slab,.msg{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}.encours i{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
 </style>
 </head>
 <body>
 <main>
+  <div id="tirer">Relâche pour actualiser</div>
   <header>
-    <h1>Mes mails</h1>
+    <h1 id="titre">Mes mails</h1>
     <small id="maj"></small>
   </header>
 
-  <!-- Écran 1 : la première fois, on range la clé GitHub dans l'iPhone -->
+  <!-- Première fois : on range la clé GitHub dans l'iPhone -->
   <div id="reglage" hidden>
     <div class="slab">
       <h2>Bienvenue</h2>
@@ -111,16 +134,15 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
     <p class="soft">La clé reste dans ton iPhone. Elle n'est envoyée qu'à GitHub, et elle ne peut toucher qu'au dépôt tri-mails-ia.</p>
   </div>
 
-  <!-- Écran 2 : le tableau de bord -->
-  <div id="tableau" hidden>
+  <!-- Onglet Accueil -->
+  <div id="v-accueil" hidden>
     <div class="slab">
       <div class="big" id="nb">…</div>
       <p id="nbtexte">Chargement…</p>
       <div class="prix" id="prix"></div>
-      <div id="detail" style="color:#3a3f44;font-size:14px"></div>
-      <div id="totaux" style="color:#3a3f44;font-size:14px;margin-top:10px;font-weight:700"></div>
+      <div class="petit" id="detail"></div>
       <div class="warn" id="gros" hidden></div>
-      <button class="go" id="valider" hidden></button>
+      <button class="go" id="action" hidden></button>
       <div id="confirmer" hidden>
         <p id="question" style="font-weight:700;margin-top:16px"></p>
         <div class="row">
@@ -129,22 +151,13 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
         </div>
       </div>
       <div id="msgtri" class="msg" hidden></div>
+      <div class="totaux" id="totaux"></div>
     </div>
+    <div class="travail"></div>
 
-    <div id="travail"></div>
-
-    <section id="questions" hidden>
-      <h2>Questions de l'assistant</h2>
-      <p class="soft" style="margin-top:-4px">Touche une question pour la lire et répondre.</p>
-      <div id="liste"></div>
-    </section>
-    <div id="msgq" class="msg" hidden></div>
-
-    <section>
-      <h2>Commandes</h2>
-      <p class="soft" style="margin-top:-4px">Les commandes payantes te donnent d'abord leur prix, gratuitement. Rien n'est dépensé avant ton « Oui ».</p>
-      <div id="commandes"></div>
-      <div id="msgcmd" class="msg" hidden></div>
+    <section id="dernier" hidden>
+      <h2 id="derniertitre">Dernier tri</h2>
+      <div id="cats"></div>
     </section>
 
     <section>
@@ -152,13 +165,38 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
       <div class="bar" id="barre"><i id="rempli" style="width:0"></i></div>
       <div class="chiffres"><span id="depense">…</span><span id="limite" class="soft"></span></div>
     </section>
+  </div>
 
-    <footer>
-      <button class="ghost" id="actualiser">Actualiser</button>
+  <!-- Onglet Questions -->
+  <div id="v-questions" hidden>
+    <p class="soft" style="margin-top:-6px">Touche une question pour la lire et répondre.</p>
+    <div id="liste"></div>
+    <div id="msgq" class="msg" hidden></div>
+  </div>
+
+  <!-- Onglet Outils -->
+  <div id="v-outils" hidden>
+    <div class="travail"></div>
+    <h3 class="groupe">Gratuit</h3>
+    <div id="cmd-gratuit"></div>
+    <h3 class="groupe">Grand ménage (payant)</h3>
+    <p class="soft" style="margin:0 0 4px">Le prix t'est d'abord donné, gratuitement. Rien n'est dépensé avant ton « Oui ».</p>
+    <div id="cmd-payant"></div>
+    <div id="msgcmd" class="msg" hidden></div>
+    <div class="reglages">
       <button class="ghost" id="oublier">Changer de clé</button>
-    </footer>
+    </div>
   </div>
 </main>
+
+<nav id="onglets" hidden role="tablist">
+  <button role="tab" data-v="accueil" aria-selected="true">
+    <svg viewBox="0 0 24 24"><path d="M3 7l9 6 9-6"/><rect x="3" y="5" width="18" height="14" rx="2"/></svg>Accueil</button>
+  <button role="tab" data-v="questions" aria-selected="false">
+    <svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/><path d="M9 10h6"/></svg>Questions<span class="pastille" id="pastille" hidden></span></button>
+  <button role="tab" data-v="outils" aria-selected="false">
+    <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Outils</button>
+</nav>
 
 <script>
 {
@@ -166,19 +204,21 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
   const API = "https://api.github.com/repos/" + DEPOT;
   const SITE = "https://github.com/" + DEPOT;
   const CLE = "tri-mails-cle";
+  const AUTO = "tri-mails-auto";
   const $ = id => document.getElementById(id);
 
   // Les commandes de l'assistant. « payant » : on demande d'abord le prix (gratuit).
   const COMMANDES = [
-    { id: "recompter", nom: "Recompter maintenant", txt: "Se fait aussi tout seul à l'ouverture de la page et toutes les 30 min de 7 h à 23 h.", workflow: "tri.yml" },
-    { id: "compter", nom: "Compter les mails par dossier", txt: "Lecture seule." },
-    { id: "analyse-espace", nom: "Chercher ce qui prend de la place", txt: "Te propose des expéditeurs à cocher." },
+    { id: "recompter", nom: "Recompter maintenant", txt: "Se fait aussi tout seul à l'ouverture et toutes les 30 min de 7 h à 23 h. Le résultat s'affiche dans l'Accueil.", workflow: "tri.yml" },
+    { id: "compter", nom: "Compter les mails par dossier", txt: "Lecture seule. La réponse arrive dans Questions." },
+    { id: "analyse-espace", nom: "Chercher ce qui prend de la place", txt: "Te propose des expéditeurs à cocher, dans Questions." },
     { id: "verifier-corbeille", nom: "Vérifier le dernier ménage", txt: "Où sont passés les mails supprimés." },
     { id: "menage-ia", nom: "Ménage intelligent", txt: "Claude repère les expéditeurs inutiles.", payant: true },
     { id: "classer-anciens", nom: "Ranger les mails déjà présents", txt: "Claude classe ta boîte de réception.", payant: true },
     { id: "bilan", nom: "Bilan de la semaine", txt: "Claude propose d'améliorer tes catégories.", payant: true },
     { id: "inventer-categories", nom: "Réinventer les catégories", txt: "Claude repart de zéro.", payant: true }
   ];
+  const NOMS = { accueil: "Mes mails", questions: "Questions", outils: "Outils" };
 
   const lireCle = () => { try { return localStorage.getItem(CLE) || ""; } catch { return ""; } };
   const ecrireCle = v => { try { v ? localStorage.setItem(CLE, v) : localStorage.removeItem(CLE); } catch {} };
@@ -194,21 +234,35 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
     if (r.status === 401) throw new Error("cle");
     if (r.status === 403 || r.status === 404) throw new Error("permission");
     if (!r.ok) throw new Error("GitHub a répondu " + r.status);
-    return r.status === 204 ? null : r.json();
+    if (r.status === 204) return null;
+    const texte = await r.text();
+    try { return JSON.parse(texte); } catch { return texte; }
   }
-  const fichier = chemin => gh("/contents/" + chemin + "?ref=main", { headers: { Accept: "application/vnd.github.raw+json" } });
+  // Lire un fichier du dépôt (brut : le texte tel quel, sinon du JSON).
+  const fichier = (chemin, brut) => gh("/contents/" + chemin + "?ref=main", { headers: { Accept: "application/vnd.github.raw+json" } })
+    .then(x => brut && typeof x !== "string" ? JSON.stringify(x) : x);
+  const lancerWorkflow = (wf, inputs) => gh("/actions/workflows/" + wf + "/dispatches",
+    { method: "POST", body: JSON.stringify(inputs ? { ref: "main", inputs } : { ref: "main" }) });
 
   const dollars = x => x.toFixed(2).replace(".", ",") + " $";
   const prixTri = x => x < 0.01 ? "moins de 0,01 $" : dollars(x);
   const lien = n => SITE + "/issues/" + n;
   const echap = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const etiquettes = t => t.labels.map(l => l.name);
+  const heure = d => { const x = new Date(d); return x.getHours() + " h " + String(x.getMinutes()).padStart(2, "0"); };
   function depuis(date) {
     const min = Math.round((Date.now() - new Date(date)) / 60000);
     if (min < 1) return "à l'instant";
     if (min < 60) return "il y a " + min + " min";
     const h = Math.round(min / 60);
     return h < 24 ? "il y a " + h + " h" : "il y a " + Math.round(h / 24) + " j";
+  }
+  function quand(date) {
+    const d = new Date(date), auj = new Date(), hier = new Date(Date.now() - 864e5);
+    const meme = (a, b) => a.toDateString() === b.toDateString();
+    const moment = meme(d, auj) ? (d.getHours() < 12 ? "Ce matin" : d.getHours() < 18 ? "Cet après-midi" : "Ce soir")
+      : meme(d, hier) ? "Hier" : "Le " + d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+    return moment + " à " + heure(d);
   }
   // Les tickets cachent en fin de texte : <!-- mails:12 cout:0.0213 --> ou <!-- commande:menage-ia cout:0.01 -->
   function lireTicket(t) {
@@ -219,14 +273,26 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
     return { numero: t.number, mails, cout, detail, maj: t.updated_at, corps };
   }
 
-  let ticket = null;
-  let resultat = "";  // dernier compte rendu du robot, gardé à l'écran après actualisation
-  let suivi = 0;      // actualisations automatiques restantes après une action
+  let ticket = null;     // demande d'accord pour le tri, s'il y en a une
+  let compteur = null;   // dernier comptage de l'assistant
+  let enCours = false;   // l'assistant travaille en ce moment
+  let resultat = "";     // dernier compte rendu du robot, gardé à l'écran
+  let suivi = 0;         // actualisations automatiques restantes après une action
+  let onglet = "accueil";
 
-  function montrer(ecran) {
-    $("reglage").hidden = ecran !== "reglage";
-    $("tableau").hidden = ecran !== "tableau";
+  // ---------- Écrans et onglets ----------
+  function montrer(v) {
+    const pret = v !== "reglage";
+    $("reglage").hidden = pret;
+    $("onglets").hidden = !pret;
+    if (pret) onglet = v;
+    for (const n of Object.keys(NOMS)) $("v-" + n).hidden = !pret || n !== onglet;
+    for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-selected", b.dataset.v === onglet);
+    $("titre").textContent = pret ? NOMS[onglet] : "Mes mails";
   }
+  for (const b of document.querySelectorAll("nav button"))
+    b.addEventListener("click", () => { montrer(b.dataset.v); window.scrollTo(0, 0); });
+
   function message(id, texte, genre) {
     const m = $(id);
     m.hidden = !texte;
@@ -239,25 +305,34 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
     return "Impossible de joindre GitHub. Vérifie ta connexion puis réessaie.\n(" + e.message + ")";
   }
 
+  // ---------- Chargement ----------
   async function charger() {
     if (!lireCle()) { montrer("reglage"); return; }
-    montrer("tableau");
+    if ($("onglets").hidden) montrer(onglet);
     $("maj").textContent = "Mise à jour…";
     try {
-      const [tickets, depenses, config, runs] = await Promise.all([
+      const [tickets, depenses, config, runs, journal] = await Promise.all([
         gh("/issues?state=open&per_page=50"),
         fichier("data/depenses.json").catch(() => ({})),
         fichier("config.json").catch(() => ({})),
-        gh("/actions/runs?per_page=10").catch(() => null)
+        gh("/actions/runs?per_page=10").catch(() => null),
+        fichier("data/journal.jsonl", true).catch(() => "")
       ]);
       const ouverts = tickets.filter(t => !t.pull_request);
-      const cache = ["a-valider-tri", "compteur"];
-      afficherTri(ouverts.filter(t => etiquettes(t).includes("a-valider-tri")));
+      const a = t => etiquettes(t);
+      const tri = ouverts.find(t => a(t).includes("a-valider-tri"));
+      ticket = tri ? lireTicket(tri) : null;
+      compteur = lireCompteur(ouverts.find(t => a(t).includes("compteur")));
+      enCours = !!runs && runs.workflow_runs.some(r => r.status !== "completed");
+      const questions = ouverts.filter(t => !a(t).some(e => ["a-valider-tri", "compteur"].includes(e)));
+      afficherCarte();
       afficherTravail(runs);
-      afficherCompteur(ouverts.find(t => etiquettes(t).includes("compteur")), runs);
-      afficherQuestions(ouverts.filter(t => !etiquettes(t).some(e => cache.includes(e))));
+      afficherDernierTri(journal);
       afficherBudget(depenses, config);
-      $("maj").textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      afficherQuestions(questions);
+      afficherCommandes(questions);
+      recompterSiBesoin();
+      $("maj").textContent = heure(new Date());
     } catch (e) {
       if (e.message === "cle") {
         ecrireCle("");
@@ -278,52 +353,86 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
     setTimeout(tic, 20000);
   }
 
-  // ---------- Le grand cadre : les nouveaux mails à trier ----------
-  function afficherTri(tickets) {
-    $("confirmer").hidden = true;
-    message("msgtri", resultat, "ok");
-    ticket = tickets.length ? lireTicket(tickets[0]) : null;
-    if (!ticket || !ticket.mails) {
-      $("nb").textContent = "0";
-      $("nbtexte").textContent = "Rien à trier pour l'instant.";
-      $("prix").textContent = $("detail").textContent = "";
-      $("gros").hidden = $("valider").hidden = true;
-      return;
-    }
-    $("nb").textContent = ticket.mails;
-    $("nbtexte").textContent = ticket.mails > 1 ? "mails attendent d'être triés" : "mail attend d'être trié";
-    $("prix").textContent = "Prix estimé : " + prixTri(ticket.cout);
-    $("detail").textContent = (ticket.detail ? ticket.detail + " · " : "") + "compté " + depuis(ticket.maj);
-    $("gros").hidden = ticket.mails <= 300;
-    $("gros").textContent = "Attention : plus de 300 mails. Tout trier coûtera environ " + prixTri(ticket.cout) + ".";
-    $("valider").hidden = false;
-    $("valider").disabled = false;
-    $("valider").textContent = "Valider le tri · " + prixTri(ticket.cout);
+  // ---------- Le compteur ----------
+  function lireCompteur(t) {
+    const m = t && (t.body || "").match(/compteur:(\{.*\})/);
+    try { return m ? JSON.parse(m[1]) : null; } catch { return null; }
+  }
+  const somme = cle => compteur ? Object.values(compteur.comptes).reduce((n, v) => n + (v[cle] || 0), 0) : 0;
+  // Comptage de plus de 10 min : on le relance (gratuit), au plus une fois toutes les 10 min.
+  function recompterSiBesoin() {
+    const vieux = !compteur || Date.now() - new Date(compteur.maj) > 600000;
+    let dernier = 0;
+    try { dernier = +localStorage.getItem(AUTO) || 0; } catch {}
+    if (!vieux || enCours || Date.now() - dernier < 600000) return;
+    try { localStorage.setItem(AUTO, Date.now()); } catch {}
+    lancerWorkflow("tri.yml").then(() => { $("totaux").textContent = "Recomptage en cours, environ 1 minute…"; suivre(); }).catch(() => {});
   }
 
-  // Étape 1 du bouton : on relit le ticket et on redit le prix exact avant de demander « Oui ».
-  $("valider").addEventListener("click", async () => {
-    $("valider").disabled = true;
+  // ---------- Accueil : un seul gros bouton à la fois ----------
+  let etat = "rien";
+  function afficherCarte() {
+    $("confirmer").hidden = true;
+    message("msgtri", resultat, "ok");
+    const aTrier = somme("a_trier");
+    $("gros").hidden = true;
+    $("prix").textContent = $("detail").textContent = "";
+    $("action").disabled = false;
+    if (ticket && ticket.mails) {
+      etat = "valider";
+      $("nb").className = "big";
+      $("nb").textContent = ticket.mails;
+      $("nbtexte").textContent = ticket.mails > 1 ? "mails attendent d'être triés" : "mail attend d'être trié";
+      $("prix").textContent = "Prix estimé : " + prixTri(ticket.cout);
+      $("detail").textContent = (ticket.detail ? ticket.detail + " · " : "") + "compté " + depuis(ticket.maj);
+      $("gros").hidden = ticket.mails <= 300;
+      $("gros").textContent = "Attention : plus de 300 mails. Tout trier coûtera environ " + prixTri(ticket.cout) + ".";
+      $("action").textContent = "Valider le tri · " + prixTri(ticket.cout);
+    } else if (aTrier) {
+      etat = "prix";
+      $("nb").className = "big";
+      $("nb").textContent = aTrier;
+      $("nbtexte").textContent = aTrier > 1 ? "mails attendent d'être triés" : "mail attend d'être trié";
+      $("detail").textContent = enCours ? "Calcul du prix en cours…" : "Le prix n'est pas encore calculé.";
+      $("action").textContent = enCours ? "Calcul en cours…" : "Obtenir le prix (gratuit)";
+      $("action").disabled = enCours;
+    } else {
+      etat = "rien";
+      $("nb").className = "big mot";
+      $("nb").textContent = compteur ? "Tout est trié" : "…";
+      $("nbtexte").textContent = compteur ? "Dernier passage à " + heure(compteur.maj) + "." : "Premier comptage en cours…";
+    }
+    $("action").hidden = etat === "rien";
+    if (compteur) {
+      const rec = somme("reception"), nl = somme("non_lus"), tot = somme("total");
+      $("totaux").textContent = "Boîte de réception : " + rec + " (" + nl + " non lu" + (nl > 1 ? "s" : "") + ") · Total : " + tot + " mails";
+    }
+  }
+
+  $("action").addEventListener("click", async () => {
+    $("action").disabled = true;
+    if (etat === "prix") {
+      try { await lancerWorkflow("tri.yml"); $("detail").textContent = "Calcul du prix en cours, environ 1 minute…"; $("action").textContent = "Calcul en cours…"; suivre(); }
+      catch (e) { message("msgtri", erreurTexte(e), "err"); $("action").disabled = false; }
+      return;
+    }
+    // Valider : on relit le ticket et on redit le prix exact avant de demander « Oui ».
     try {
       const frais = lireTicket(await gh("/issues/" + ticket.numero));
       const change = frais.mails !== ticket.mails || frais.cout !== ticket.cout;
       ticket = frais;
-      $("valider").hidden = true;
+      $("action").hidden = true;
       $("confirmer").hidden = false;
       $("question").textContent = (change ? "Le compte vient de changer. " : "") +
         "L'IA va trier " + ticket.mails + " mail" + (ticket.mails > 1 ? "s" : "") +
         " pour environ " + prixTri(ticket.cout) + ". Tu confirmes ?";
     } catch (e) {
-      $("valider").disabled = false;
+      $("action").disabled = false;
       message("msgtri", erreurTexte(e), "err");
     }
   });
-  $("non").addEventListener("click", () => {
-    $("confirmer").hidden = true;
-    $("valider").hidden = false;
-    $("valider").disabled = false;
-  });
-  // Étape 2 : exactement comme à la main sur GitHub, on coche la case 1 et on ferme le ticket.
+  $("non").addEventListener("click", () => { $("confirmer").hidden = true; $("action").hidden = false; $("action").disabled = false; });
+  // Comme à la main sur GitHub : on coche la case 1 et on ferme le ticket.
   $("oui").addEventListener("click", async () => {
     $("oui").disabled = $("non").disabled = true;
     try {
@@ -341,7 +450,7 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
 
   // Le robot écrit son compte rendu en commentaire du ticket : on le guette pendant 10 min.
   function attendreResultat(numero, afficher, essai = 0) {
-    if (essai > 30) { afficher("Ça prend du temps. Le résultat arrivera dans les questions de l'assistant."); return; }
+    if (essai > 30) { afficher("Ça prend du temps. Le résultat arrivera dans les questions."); return; }
     setTimeout(async () => {
       try {
         const coms = await gh("/issues/" + numero + "/comments?per_page=30");
@@ -352,57 +461,44 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
     }, 20000);
   }
 
-  // ---------- Le compteur : réception et total, recompté tout seul quand tu ouvres la page ----------
-  const AUTO = "tri-mails-auto";
-  function afficherCompteur(t, runs) {
-    const m = t && (t.body || "").match(/compteur:(\{.*\})/);
-    let c = null;
-    try { c = m ? JSON.parse(m[1]) : null; } catch {}
-    const enCours = runs && runs.workflow_runs.some(r => r.status !== "completed");
-    if (c) {
-      let rec = 0, nl = 0, tot = 0;
-      for (const v of Object.values(c.comptes)) { rec += v.reception || 0; nl += v.non_lus || 0; tot += v.total || 0; }
-      // Des mails comptés mais pas encore de demande d'accord (prix en cours de calcul).
-      const aTrier = Object.values(c.comptes).reduce((n, v) => n + (v.a_trier || 0), 0);
-      if (aTrier && (!ticket || !ticket.mails)) {
-        $("nb").textContent = aTrier;
-        $("nbtexte").textContent = (aTrier > 1 ? "mails attendent" : "mail attend") +
-          " d'être trié" + (aTrier > 1 ? "s" : "") + ". Le prix arrive au prochain comptage : appuie sur « Recompter maintenant » pour l'avoir tout de suite.";
-      }
-      $("totaux").textContent = "Boîte de réception : " + rec + " (" + nl + " non lu" + (nl > 1 ? "s" : "") + ") · " +
-        "Total : " + tot + " mails · compté " + depuis(c.maj);
-    }
-    // Comptage trop ancien (plus de 10 min) : on le relance, gratuitement, au plus une fois toutes les 10 min.
-    const vieux = !c || Date.now() - new Date(c.maj) > 600000;
-    let dernier = 0;
-    try { dernier = +localStorage.getItem(AUTO) || 0; } catch {}
-    if (vieux && !enCours && Date.now() - dernier > 600000) {
-      try { localStorage.setItem(AUTO, Date.now()); } catch {}
-      gh("/actions/workflows/tri.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) })
-        .then(() => { $("totaux").textContent = "Recomptage en cours, environ 1 minute…"; suivre(); })
-        .catch(() => {});
-    } else if (vieux && enCours && !c) {
-      $("totaux").textContent = "Recomptage en cours…";
-    }
-  }
-
   // ---------- Ce que l'assistant est en train de faire ----------
   function afficherTravail(runs) {
-    const zone = $("travail");
-    zone.innerHTML = "";
-    if (!runs) return;
-    for (const r of runs.workflow_runs.filter(r => r.status !== "completed")) {
-      const d = document.createElement("div");
-      d.className = "encours";
-      d.innerHTML = "<i></i><span></span>";
-      d.lastChild.textContent = "L'assistant travaille (" + (r.name === "Commande" ? "commande" : "tri") + ", " +
-        (r.status === "queued" ? "en attente" : "commencé " + depuis(r.run_started_at || r.created_at)) + ")";
-      zone.append(d);
+    for (const zone of document.querySelectorAll(".travail")) {
+      zone.innerHTML = "";
+      if (!runs) continue;
+      for (const r of runs.workflow_runs.filter(r => r.status !== "completed")) {
+        const d = document.createElement("div");
+        d.className = "encours";
+        d.innerHTML = "<i></i><span></span>";
+        d.lastChild.textContent = "L'assistant travaille (" + (r.name === "Commande" ? "commande" : "comptage ou tri") + ", " +
+          (r.status === "queued" ? "en attente" : "commencé " + depuis(r.run_started_at || r.created_at)) + ")";
+        zone.append(d);
+      }
     }
   }
 
-  // ---------- Les questions de l'assistant (tickets), avec cases à cocher ----------
-  // Petit traducteur du texte des tickets : titres, gras, listes, tableaux et cases à cocher.
+  // ---------- Dernier tri : où sont partis tes mails ----------
+  function afficherDernierTri(texte) {
+    const lignes = String(texte || "").split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
+      .filter(l => l && l.date_tri && l.source !== "correction");
+    $("dernier").hidden = !lignes.length;
+    if (!lignes.length) return;
+    // Les 24 h qui précèdent le dernier tri.
+    const fin = new Date(Math.max(...lignes.map(l => new Date(l.date_tri))));
+    const recents = lignes.filter(l => fin - new Date(l.date_tri) < 864e5);
+    $("derniertitre").textContent = quand(fin) + " : " + recents.length + " mail" + (recents.length > 1 ? "s" : "") + " rangé" + (recents.length > 1 ? "s" : "");
+    const groupes = {};
+    for (const l of recents) (groupes[l.categorie] = groupes[l.categorie] || []).push(l);
+    const tries = Object.entries(groupes).sort((a, b) => b[1].length - a[1].length);
+    const max = tries[0][1].length;
+    $("cats").innerHTML = tries.map(([cat, ls]) =>
+      '<details class="cat"><summary><b>' + echap(cat) + '</b><span class="n">' + ls.length + '</span><span class="trait"><i style="width:' +
+      (ls.length / max * 100) + '%"></i></span></summary><ul>' +
+      ls.slice(0, 15).map(l => "<li>" + echap(l.nom_expediteur || l.expediteur) + " : " + echap(l.objet || "(sans objet)") + "</li>").join("") +
+      (ls.length > 15 ? "<li>et " + (ls.length - 15) + " autres</li>" : "") + "</ul></details>").join("");
+  }
+
+  // ---------- Questions de l'assistant (tickets), avec cases à cocher ----------
   function enLigne(s) {
     return echap(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
@@ -442,12 +538,14 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
   }
 
   function afficherQuestions(tickets) {
-    $("questions").hidden = !tickets.length;
-    const ouverts = [...document.querySelectorAll("details.q[open]")].map(d => d.dataset.n);
-    const liste = $("liste");
+    const p = $("pastille");
+    p.hidden = !tickets.length;
+    p.textContent = tickets.length;
     // Ne pas effacer une question que tu es en train de cocher.
     if (document.querySelector("details.q[open] input:not(:disabled)") && suivi > 0) return;
-    liste.innerHTML = "";
+    const ouverts = [...document.querySelectorAll("details.q[open]")].map(d => d.dataset.n);
+    const liste = $("liste");
+    liste.innerHTML = tickets.length ? "" : '<div class="vide">Aucune question en attente.</div>';
     for (const t of tickets) {
       const d = document.createElement("details");
       d.className = "q";
@@ -478,7 +576,6 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
       c.append(b, conf, msg, a);
       d.append(s, c);
       liste.append(d);
-
       b.addEventListener("click", () => {
         b.hidden = true;
         conf.hidden = false;
@@ -510,7 +607,7 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
     boutons.forEach(x => x.disabled = true);
     try {
       const frais = await gh("/issues/" + t.number);
-      if (frais.state !== "open") throw new Error("ce ticket a déjà été traité");
+      if (frais.state !== "open") throw new Error("deja");
       let corps = frais.body || "";
       for (const i of c.querySelectorAll("input[type=checkbox]")) {
         const re = new RegExp("^(\\s*[-*]) \\[[ xX]\\] " + i.dataset.n + "\\.", "m");
@@ -527,38 +624,50 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
     } catch (e) {
       msg.hidden = false;
       msg.className = "msg err";
-      msg.textContent = "Ça n'est pas passé, rien n'a été modifié.\n" + (e.message === "ce ticket a déjà été traité" ? e.message : erreurTexte(e));
+      msg.textContent = "Ça n'est pas passé, rien n'a été modifié.\n" + (e.message === "deja" ? "Cette question a déjà été traitée." : erreurTexte(e));
       boutons.forEach(x => x.disabled = false);
     }
   }
 
-  // ---------- Les commandes ----------
-  function afficherCommandes() {
+  // ---------- Outils ----------
+  // Une commande payante dont le prix est déjà connu (question ouverte) affiche ce prix sur son bouton.
+  function afficherCommandes(questions) {
+    const prix = {};
+    for (const t of questions) {
+      const m = (t.body || "").match(/commande:([\w-]+)/);
+      const id = m ? m[1] : etiquettes(t).includes("a-valider-bilan") ? "bilan" : null;
+      if (id) prix[id] = { cout: lireTicket(t).cout, numero: t.number };
+    }
+    $("cmd-gratuit").innerHTML = $("cmd-payant").innerHTML = "";
     for (const cmd of COMMANDES) {
       const d = document.createElement("div");
       d.className = "cmd";
       d.innerHTML = "<div><b></b><span></span></div><button></button>";
       d.querySelector("b").textContent = cmd.nom;
-      d.querySelector("span").textContent = cmd.txt + (cmd.payant ? "" : " Gratuit.");
+      d.querySelector("span").textContent = cmd.txt;
       const b = d.querySelector("button");
-      b.textContent = cmd.payant ? "Demander le prix" : "Lancer";
+      const connu = prix[cmd.id];
+      b.textContent = !cmd.payant ? "Lancer" : connu ? "Voir · " + prixTri(connu.cout) : "Demander le prix";
       b.className = cmd.payant ? "payant" : "ghost";
-      b.addEventListener("click", () => lancer(cmd, b));
-      $("commandes").append(d);
+      b.addEventListener("click", () => connu ? ouvrirQuestion(connu.numero) : lancer(cmd, b));
+      $(cmd.payant ? "cmd-payant" : "cmd-gratuit").append(d);
     }
+  }
+  function ouvrirQuestion(n) {
+    montrer("questions");
+    const d = document.querySelector('details.q[data-n="' + n + '"]');
+    if (d) { d.open = true; d.scrollIntoView({ block: "start" }); }
   }
   // Toujours « confirmer = non » : une commande payante répond par son prix, jamais plus.
   async function lancer(cmd, b) {
     b.disabled = true;
     try {
-      if (cmd.workflow)
-        await gh("/actions/workflows/" + cmd.workflow + "/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
-      else
-        await gh("/actions/workflows/commande.yml/dispatches", { method: "POST",
-          body: JSON.stringify({ ref: "main", inputs: { commande: cmd.id, compte: "outlook", confirmer: "non" } }) });
+      if (cmd.workflow) await lancerWorkflow(cmd.workflow);
+      else await lancerWorkflow("commande.yml", { commande: cmd.id, compte: "outlook", confirmer: "non" });
       message("msgcmd", cmd.payant
-        ? "C'est demandé. Le prix arrivera dans « Questions de l'assistant » d'ici 1 à 3 minutes, avec une case à cocher si tu veux lancer."
-        : "C'est lancé. La réponse arrivera d'ici 1 à 3 minutes.", "ok");
+        ? "C'est demandé. Le prix arrivera dans l'onglet Questions d'ici 1 à 3 minutes, avec une case à cocher si tu veux lancer."
+        : cmd.workflow ? "C'est lancé. Le nouveau compte s'affichera dans l'Accueil d'ici 1 minute."
+        : "C'est lancé. La réponse arrivera dans l'onglet Questions d'ici 1 à 3 minutes.", "ok");
       suivre();
       setTimeout(charger, 4000);
     } catch (e) {
@@ -572,14 +681,29 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
   function afficherBudget(depenses, config) {
     const d = new Date();
     const mois = d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
-    const total = (depenses[mois] || {}).total || 0;
-    const limite = +config.budget_mensuel_dollars || 3;
+    const total = ((depenses || {})[mois] || {}).total || 0;
+    const limite = +(config || {}).budget_mensuel_dollars || 3;
     const part = Math.min(100, total / limite * 100);
     $("rempli").style.width = part + "%";
     $("barre").className = "bar" + (part >= 80 ? " haut" : "");
     $("depense").textContent = (total > 0 && total < 0.01 ? "moins de 0,01 $" : dollars(total)) + " dépensés";
     $("limite").textContent = "limite " + dollars(limite);
   }
+
+  // ---------- Tirer vers le bas pour actualiser ----------
+  let depart = null;
+  addEventListener("touchstart", e => { depart = scrollY <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener("touchmove", e => {
+    if (depart === null) return;
+    $("tirer").className = e.touches[0].clientY - depart > 70 ? "vu" : "";
+  }, { passive: true });
+  addEventListener("touchend", () => {
+    if (depart !== null && $("tirer").className === "vu") {
+      $("tirer").textContent = "Actualisation…";
+      charger().finally(() => { $("tirer").className = ""; $("tirer").textContent = "Relâche pour actualiser"; });
+    }
+    depart = null;
+  });
 
   // ---------- Clé ----------
   $("formcle").addEventListener("submit", async ev => {
@@ -592,6 +716,7 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
       await gh("");
       $("cle").value = "";
       message("msgcle", "");
+      montrer("accueil");
       charger();
     } catch (e) {
       ecrireCle("");
@@ -599,11 +724,9 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
         : "Cette clé ne donne pas accès au dépôt tri-mails-ia (" + e.message + ").", "err");
     }
   });
-  $("actualiser").addEventListener("click", charger);
   $("oublier").addEventListener("click", () => { ecrireCle(""); message("msgcle", ""); montrer("reglage"); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && lireCle()) charger(); });
 
-  afficherCommandes();
   charger();
 }
 </script>
