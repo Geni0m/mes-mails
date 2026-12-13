@@ -362,6 +362,13 @@ label.case:has(input:checked) code{background:rgba(16,20,24,.1)}
     if (c) {
       let rec = 0, nl = 0, tot = 0;
       for (const v of Object.values(c.comptes)) { rec += v.reception || 0; nl += v.non_lus || 0; tot += v.total || 0; }
+      // Des mails comptés mais pas encore de demande d'accord (prix en cours de calcul).
+      const aTrier = Object.values(c.comptes).reduce((n, v) => n + (v.a_trier || 0), 0);
+      if (aTrier && (!ticket || !ticket.mails)) {
+        $("nb").textContent = aTrier;
+        $("nbtexte").textContent = (aTrier > 1 ? "mails attendent" : "mail attend") +
+          " d'être trié" + (aTrier > 1 ? "s" : "") + ". Le prix arrive au prochain comptage : appuie sur « Recompter maintenant » pour l'avoir tout de suite.";
+      }
       $("totaux").textContent = "Boîte de réception : " + rec + " (" + nl + " non lu" + (nl > 1 ? "s" : "") + ") · " +
         "Total : " + tot + " mails · compté " + depuis(c.maj);
     }
