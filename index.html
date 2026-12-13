@@ -263,7 +263,7 @@ label.opt input{width:22px;height:22px;flex:none;margin:0;accent-color:#101418}
   const AUTO = "tri-mails-auto";
   // Numéro de version de cette page, identique à celui de version.txt à côté d'elle. Si
   // l'iPhone affiche une vieille copie, la page le voit et se recharge toute seule.
-  const VERSION = "2026-12-13-7";
+  const VERSION = "2026-12-13-8";
   const $ = id => document.getElementById(id);
 
   // Les commandes de l'assistant. « payant » : on demande d'abord le prix (gratuit).
@@ -471,7 +471,7 @@ label.opt input{width:22px;height:22px;flex:none;margin:0;accent-color:#101418}
       $("nb").textContent = ticket.mails;
       $("nbtexte").textContent = ticket.mails > 1 ? "mails attendent d'être triés" : "mail attend d'être trié";
       $("prix").textContent = "Prix estimé : " + prixTri(ticket.cout);
-      $("detail").textContent = (ticket.detail ? ticket.detail + " · " : "") + "compté " + depuis(ticket.maj);
+      $("detail").textContent = (ticket.detail ? ticket.detail + " · " : "") + "compté " + depuis(compteur && new Date(compteur.maj) > new Date(ticket.maj) ? compteur.maj : ticket.maj);
       $("gros").hidden = ticket.mails <= 300;
       $("gros").textContent = "Attention : plus de 300 mails. Tout trier coûtera environ " + prixTri(ticket.cout) + ".";
       $("action").textContent = "Valider le tri · " + prixTri(ticket.cout);
