@@ -206,6 +206,9 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
   const SITE = "https://github.com/" + DEPOT;
   const CLE = "tri-mails-cle";
   const AUTO = "tri-mails-auto";
+  // Numéro de version de cette page, identique à celui de version.txt à côté d'elle. Si
+  // l'iPhone affiche une vieille copie, la page le voit et se recharge toute seule.
+  const VERSION = "2026-12-13-5";
   const $ = id => document.getElementById(id);
 
   // Les commandes de l'assistant. « payant » : on demande d'abord le prix (gratuit).
@@ -730,6 +733,12 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
   });
   $("oublier").addEventListener("click", () => { ecrireCle(""); message("msgcle", ""); montrer("reglage"); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && lireCle()) charger(); });
+
+  // Mise à jour automatique : on lit version.txt sans cache ; s'il ne correspond pas, on recharge.
+  fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
+    v = v.trim();
+    if (v && v !== VERSION && !location.search.includes("v=" + v)) location.replace(location.pathname + "?v=" + encodeURIComponent(v));
+  }).catch(() => {});
 
   charger();
 }
