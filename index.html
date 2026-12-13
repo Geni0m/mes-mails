@@ -109,6 +109,24 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
 .cmd button{width:auto;min-height:44px;font-size:15px;padding:8px 14px;margin:0;white-space:nowrap}
 .cmd .payant{background:var(--sun);color:var(--sunink)}
 .reglages{margin-top:34px}
+.rappel{margin:0 0 14px;font-size:15px;color:var(--soft)}
+.rappel .pj{background:var(--sun);color:var(--sunink);padding:1px 8px;border-radius:8px}
+.rappel .pg{background:var(--card);color:var(--ink);padding:1px 8px;border-radius:8px;border:1px solid var(--line)}
+.tuiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tuile{min-height:112px;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;padding:14px;border-radius:18px;font-size:16px;line-height:1.25;gap:8px}
+.tuile svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tuile small{font-size:13px;font-weight:700;opacity:.75}
+.tuile.gratuit{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.tuile.payant{background:var(--sun);color:var(--sunink)}
+.infos{margin-top:24px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.infos summary{list-style:none;padding:14px 0;font-weight:800;cursor:pointer;display:flex;justify-content:space-between}
+.infos summary::-webkit-details-marker{display:none}
+.infos summary::after{content:"+";color:var(--soft);font-size:22px;line-height:1}
+.infos[open] summary::after{content:"−"}
+.infos dl{margin:0 0 16px}
+.infos dt{font-weight:800;margin-top:12px}
+.infos dd{margin:2px 0 0;font-size:15px;color:var(--soft)}
+.banniere{margin-top:14px;justify-content:space-between;font-size:16px}
 @media(prefers-reduced-motion:no-preference){.slab,.msg{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}.encours i{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
 </style>
 </head>
@@ -153,6 +171,7 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
       <div id="msgtri" class="msg" hidden></div>
       <div class="totaux" id="totaux"></div>
     </div>
+    <button class="ghost banniere" id="banniere" hidden></button>
     <div class="travail"></div>
 
     <section id="dernier" hidden>
@@ -178,12 +197,13 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
   <!-- Onglet Outils -->
   <div id="v-outils" hidden>
     <div class="travail"></div>
-    <h3 class="groupe">Gratuit</h3>
-    <div id="cmd-gratuit"></div>
-    <h3 class="groupe">Grand ménage (payant)</h3>
-    <p class="soft" style="margin:0 0 4px">Le prix t'est d'abord donné, gratuitement. Rien n'est dépensé avant ton « Oui ».</p>
-    <div id="cmd-payant"></div>
+    <p class="rappel">Rappel : <b class="pj">jaune</b> = payant (tu vois toujours le prix avant), <b class="pg">gris</b> = gratuit.</p>
+    <div class="tuiles" id="tuiles"></div>
     <div id="msgcmd" class="msg" hidden></div>
+    <details class="infos">
+      <summary>Comment ça marche ?</summary>
+      <div id="infos"></div>
+    </details>
     <div class="reglages">
       <button class="ghost" id="oublier">Changer de clé</button>
     </div>
@@ -208,19 +228,38 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
   const AUTO = "tri-mails-auto";
   // Numéro de version de cette page, identique à celui de version.txt à côté d'elle. Si
   // l'iPhone affiche une vieille copie, la page le voit et se recharge toute seule.
-  const VERSION = "2026-12-13-5";
+  const VERSION = "2026-12-13-6";
   const $ = id => document.getElementById(id);
 
   // Les commandes de l'assistant. « payant » : on demande d'abord le prix (gratuit).
+  const I = {
+    recompter: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    dossiers: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>',
+    place: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 16v-3M12 16V8M17 16v-6"/>',
+    verifier: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+    menage: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    ranger: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>',
+    bilan: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    inventer: '<path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z"/>'
+  };
+  // Les commandes de l'assistant. « payant » : on demande d'abord le prix (gratuit).
   const COMMANDES = [
-    { id: "recompter", nom: "Recompter maintenant", txt: "Se fait aussi tout seul à l'ouverture et toutes les 30 min de 7 h à 23 h. Le résultat s'affiche dans l'Accueil.", workflow: "tri.yml" },
-    { id: "compter", nom: "Compter les mails par dossier", txt: "Lecture seule. La réponse arrive dans Questions." },
-    { id: "analyse-espace", nom: "Chercher ce qui prend de la place", txt: "Te propose des expéditeurs à cocher, dans Questions." },
-    { id: "verifier-corbeille", nom: "Vérifier le dernier ménage", txt: "Où sont passés les mails supprimés." },
-    { id: "menage-ia", nom: "Ménage intelligent", txt: "Claude repère les expéditeurs inutiles.", payant: true },
-    { id: "classer-anciens", nom: "Ranger les mails déjà présents", txt: "Claude classe ta boîte de réception.", payant: true },
-    { id: "bilan", nom: "Bilan de la semaine", txt: "Claude propose d'améliorer tes catégories.", payant: true },
-    { id: "inventer-categories", nom: "Réinventer les catégories", txt: "Claude repart de zéro.", payant: true }
+    { id: "recompter", court: "Recompter", icone: I.recompter, workflow: "tri.yml",
+      info: "Compte tout de suite les nouveaux mails et met à jour l'Accueil (nombre, prix). Se fait aussi tout seul à l'ouverture de l'app et toutes les 30 min de 7 h à 23 h." },
+    { id: "compter", court: "Compter par dossier", icone: I.dossiers,
+      info: "Donne le nombre de mails dans chacun de tes dossiers. Lecture seule, rien n'est modifié. La réponse arrive dans Questions." },
+    { id: "analyse-espace", court: "Ce qui prend de la place", icone: I.place,
+      info: "Liste les expéditeurs qui prennent le plus de place ou t'écrivent le plus. Tu coches ceux à mettre à la corbeille, dans Questions. Sans IA." },
+    { id: "verifier-corbeille", court: "Vérifier le ménage", icone: I.verifier,
+      info: "Montre où sont passés les mails du dernier ménage (corbeille, spam ou encore là)." },
+    { id: "menage-ia", court: "Ménage intelligent", icone: I.menage, payant: true,
+      info: "Claude repère les expéditeurs inutiles (pubs jamais ouvertes, notifications…) et te propose une liste à cocher. Rien n'est supprimé sans ta case." },
+    { id: "classer-anciens", court: "Ranger les anciens mails", icone: I.ranger, payant: true,
+      info: "Claude range dans tes catégories les mails déjà présents dans ta boîte de réception. Les mails de plus d'un an vont dans Archives, sans IA." },
+    { id: "bilan", court: "Bilan de la semaine", icone: I.bilan, payant: true,
+      info: "Claude regarde la semaine écoulée et propose d'améliorer tes catégories (en créer, fusionner, renommer). Tu choisis en cochant. Proposé aussi chaque dimanche." },
+    { id: "inventer-categories", court: "Réinventer les catégories", icone: I.inventer, payant: true,
+      info: "Claude repart de zéro et invente de nouvelles catégories à partir de tes mails. À utiliser rarement." }
   ];
   const NOMS = { accueil: "Mes mails", questions: "Questions", outils: "Outils" };
 
@@ -545,6 +584,9 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
   }
 
   function afficherQuestions(tickets) {
+    const n = tickets.length;
+    $("banniere").hidden = !n;
+    $("banniere").textContent = n + " question" + (n > 1 ? "s t'attendent" : " t'attend") + "  →";
     const p = $("pastille");
     p.hidden = !tickets.length;
     p.textContent = tickets.length;
@@ -638,6 +680,7 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
 
   // ---------- Outils ----------
   // Une commande payante dont le prix est déjà connu (question ouverte) affiche ce prix sur son bouton.
+  const etatsCmd = {};  // « Lancé… » affiché sur la tuile pendant 5 min
   function afficherCommandes(questions) {
     const prix = {};
     for (const t of questions) {
@@ -645,21 +688,24 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
       const id = m ? m[1] : etiquettes(t).includes("a-valider-bilan") ? "bilan" : null;
       if (id) prix[id] = { cout: lireTicket(t).cout, numero: t.number };
     }
-    $("cmd-gratuit").innerHTML = $("cmd-payant").innerHTML = "";
+    const zone = $("tuiles");
+    zone.innerHTML = "";
     for (const cmd of COMMANDES) {
-      const d = document.createElement("div");
-      d.className = "cmd";
-      d.innerHTML = "<div><b></b><span></span></div><button></button>";
-      d.querySelector("b").textContent = cmd.nom;
-      d.querySelector("span").textContent = cmd.txt;
-      const b = d.querySelector("button");
+      const b = document.createElement("button");
+      b.className = "tuile " + (cmd.payant ? "payant" : "gratuit");
+      b.innerHTML = '<svg viewBox="0 0 24 24">' + cmd.icone + "</svg><span></span><small></small>";
+      b.querySelector("span").textContent = cmd.court;
       const connu = prix[cmd.id];
-      b.textContent = !cmd.payant ? "Lancer" : connu ? "Voir · " + prixTri(connu.cout) : "Demander le prix";
-      b.className = cmd.payant ? "payant" : "ghost";
+      const e = etatsCmd[cmd.id];
+      b.querySelector("small").textContent = e && Date.now() < e.fin ? e.texte
+        : connu ? "Prix : " + prixTri(connu.cout) + " · voir" : cmd.payant ? "Demander le prix" : "Gratuit";
       b.addEventListener("click", () => connu ? ouvrirQuestion(connu.numero) : lancer(cmd, b));
-      $(cmd.payant ? "cmd-payant" : "cmd-gratuit").append(d);
+      zone.append(b);
     }
   }
+  $("infos").innerHTML = "<dl>" + COMMANDES.map(c => "<dt>" + echap(c.court) + (c.payant ? " (payant)" : " (gratuit)") +
+    "</dt><dd>" + echap(c.info) + "</dd>").join("") + "</dl>" +
+    '<p class="soft">Pour une commande payante, le bouton demande d\'abord le prix, sans rien dépenser. Le prix arrive dans Questions avec une case « Oui » : rien n\'est lancé tant que tu ne l\'as pas cochée et confirmée.</p>';
   function ouvrirQuestion(n) {
     montrer("questions");
     const d = document.querySelector('details.q[data-n="' + n + '"]');
@@ -671,10 +717,10 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
     try {
       if (cmd.workflow) await lancerWorkflow(cmd.workflow);
       else await lancerWorkflow("commande.yml", { commande: cmd.id, compte: "outlook", confirmer: "non" });
-      message("msgcmd", cmd.payant
-        ? "C'est demandé. Le prix arrivera dans l'onglet Questions d'ici 1 à 3 minutes, avec une case à cocher si tu veux lancer."
-        : cmd.workflow ? "C'est lancé. Le nouveau compte s'affichera dans l'Accueil d'ici 1 minute."
-        : "C'est lancé. La réponse arrivera dans l'onglet Questions d'ici 1 à 3 minutes.", "ok");
+      const texte = cmd.payant ? "Prix demandé, réponse dans Questions" : cmd.workflow ? "Lancé, résultat dans l'Accueil" : "Lancé, réponse dans Questions";
+      etatsCmd[cmd.id] = { texte, fin: Date.now() + 300000 };
+      b.querySelector("small").textContent = texte;
+      message("msgcmd", "");
       suivre();
       setTimeout(charger, 4000);
     } catch (e) {
@@ -731,6 +777,7 @@ h3.groupe{font-size:15px;margin:22px 0 4px;color:var(--soft);font-weight:700}
         : "Cette clé ne donne pas accès au dépôt tri-mails-ia (" + e.message + ").", "err");
     }
   });
+  $("banniere").addEventListener("click", () => { montrer("questions"); scrollTo(0, 0); });
   $("oublier").addEventListener("click", () => { ecrireCle(""); message("msgcle", ""); montrer("reglage"); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && lireCle()) charger(); });
 
