@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes mails</title>
+<!-- Pour l'écran d'accueil de l'iPhone : plein écran, nom court, icône. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mes mails">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101418" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap">
+<!--
+  Page d'accueil de l'assistant de tri.
+  - Elle ne contient AUCUN secret : elle peut être en ligne publiquement sans risque.
+  - Ta clé GitHub est tapée une seule fois sur ton iPhone et reste rangée dans l'iPhone
+    (localStorage). Elle n'est envoyée qu'à api.github.com, jamais ailleurs.
+  - Elle n'appelle jamais Claude : l'afficher est gratuit. Seul le bouton « Valider »
+    lance un tri payant, et seulement après une deuxième confirmation qui redit le prix.
+-->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--soft:light-dark(#5b6670,#9aa6b1);--line:light-dark(#e3e7eb,#262d34);--card:light-dark(#f4f6f8,#171d23);--sun:#ffd84a;--sunink:#101418;--bad:light-dark(#b42318,#ff8a7a);--ok:light-dark(#1f7a4d,#6fd3a0)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) max(18px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(18px,env(safe-area-inset-left))}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:18px}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800}
+h2{font-size:17px;margin:0 0 10px;font-weight:800}
+small,.soft{color:var(--soft);font-size:14px}
+.slab{background:var(--sun);color:var(--sunink);border-radius:22px;padding:22px 20px}
+.big{font-size:64px;line-height:1;font-weight:800;letter-spacing:-.02em}
+.slab p{margin:6px 0 0;font-size:17px}
+.prix{font-size:22px;font-weight:800;margin-top:14px}
+.warn{margin-top:14px;padding:12px 14px;border-radius:14px;background:#101418;color:#ffd84a;font-weight:700;font-size:15px}
+button,.btn{font:inherit;font-weight:800;font-size:17px;border:0;border-radius:16px;min-height:52px;padding:12px 18px;width:100%;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.go{background:#101418;color:#fff;margin-top:18px}
+.slab .go{background:#101418;color:#ffd84a}
+.ghost{background:var(--card);color:var(--ink)}
+.slab .ghost{background:rgba(16,20,24,.1);color:#101418}
+button:focus-visible,.btn:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+button:disabled{opacity:.55}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+section{margin-top:26px}
+.bar{height:14px;border-radius:7px;background:var(--card);overflow:hidden;margin:10px 0 6px;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:7px}
+.bar.haut i{background:var(--bad)}
+.chiffres{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+ul{list-style:none;margin:0;padding:0}
+li a{display:block;padding:14px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700}
+li a span{display:block;font-weight:500;font-size:14px;color:var(--soft)}
+.msg{margin-top:14px;padding:14px;border-radius:14px;background:var(--card);font-size:15px;white-space:pre-line}
+.msg.err{color:var(--bad)}
+.msg.ok{color:var(--ok)}
+input{font:inherit;font-size:16px;width:100%;min-height:50px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:10px 0}
+ol{padding-left:22px;margin:10px 0}ol li{margin:6px 0}
+a{color:inherit}
+footer{margin-top:30px;display:flex;gap:10px}
+footer button{font-size:15px;min-height:46px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.slab,.msg{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Mes mails</h1>
+    <small id="maj"></small>
+  </header>
+
+  <!-- Écran 1 : la première fois, on range la clé GitHub dans l'iPhone -->
+  <div id="reglage" hidden>
+    <div class="slab">
+      <h2>Bienvenue</h2>
+      <p>Cette page lit ton assistant de tri. Pour y accéder, colle ici ta clé GitHub (elle commence par <b>github_pat_</b>).</p>
+    </div>
+    <form id="formcle">
+      <input id="cle" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-label="Clé GitHub">
+      <button class="go" type="submit">Enregistrer la clé</button>
+    </form>
+    <div id="msgcle" class="msg" hidden></div>
+    <p class="soft">La clé reste dans ton iPhone. Elle n'est envoyée qu'à GitHub, et elle ne peut toucher qu'au dépôt tri-mails-ia.</p>
+  </div>
+
+  <!-- Écran 2 : le tableau de bord -->
+  <div id="tableau" hidden>
+    <div class="slab" id="carte">
+      <div class="big" id="nb">…</div>
+      <p id="nbtexte">Chargement…</p>
+      <div class="prix" id="prix"></div>
+      <div id="detail" class="soft" style="color:#3a3f44"></div>
+      <div class="warn" id="gros" hidden></div>
+      <button class="go" id="valider" hidden></button>
+      <div id="confirmer" hidden>
+        <p id="question" style="font-weight:700;margin-top:16px"></p>
+        <div class="row">
+          <button class="ghost" id="non">Annuler</button>
+          <button class="go" id="oui" style="margin-top:0">Oui, trier</button>
+        </div>
+      </div>
+      <div id="msgtri" class="msg" hidden></div>
+    </div>
+
+    <section>
+      <h2>Dépense IA ce mois-ci</h2>
+      <div class="bar" id="barre"><i id="rempli" style="width:0"></i></div>
+      <div class="chiffres"><span id="depense">…</span><span id="limite" class="soft"></span></div>
+    </section>
+
+    <section id="autres" hidden>
+      <h2>Autres questions de l'assistant</h2>
+      <ul id="liste"></ul>
+    </section>
+
+    <footer>
+      <button class="ghost" id="actualiser">Actualiser</button>
+      <button class="ghost" id="oublier">Changer de clé</button>
+    </footer>
+  </div>
+</main>
+
+<script>
+{
+  const DEPOT = "Geni0m/tri-mails-ia";
+  const API = "https://api.github.com/repos/" + DEPOT;
+  const SITE = "https://github.com/" + DEPOT;
+  const CLE = "tri-mails-cle";
+  const $ = id => document.getElementById(id);
+
+  const lireCle = () => { try { return localStorage.getItem(CLE) || ""; } catch { return ""; } };
+  const ecrireCle = v => { try { v ? localStorage.setItem(CLE, v) : localStorage.removeItem(CLE); } catch {} };
+
+  // Un appel à GitHub avec ta clé. Rien d'autre ne sort de la page.
+  async function gh(chemin, options = {}) {
+    const r = await fetch(API + chemin, {
+      ...options,
+      cache: "no-store",
+      headers: { Authorization: "Bearer " + lireCle(), Accept: "application/vnd.github+json",
+                 "X-GitHub-Api-Version": "2022-11-28", ...(options.headers || {}) }
+    });
+    if (r.status === 401) throw new Error("cle");
+    if (!r.ok) throw new Error("GitHub a répondu " + r.status);
+    return r.status === 204 ? null : r.json();
+  }
+  // Lire un fichier du dépôt (ex. data/depenses.json).
+  const fichier = chemin => gh("/contents/" + chemin + "?ref=main", { headers: { Accept: "application/vnd.github.raw+json" } });
+
+  const dollars = x => x.toFixed(2).replace(".", ",") + "\u00a0$";
+  const prixTri = x => x < 0.01 ? "moins de 0,01\u00a0$" : dollars(x);
+  const lien = n => SITE + "/issues/" + n;
+  function depuis(date) {
+    const min = Math.round((Date.now() - new Date(date)) / 60000);
+    if (min < 1) return "à l'instant";
+    if (min < 60) return "il y a " + min + " min";
+    const h = Math.round(min / 60);
+    return h < 24 ? "il y a " + h + " h" : "il y a " + Math.round(h / 24) + " j";
+  }
+  // Le ticket cache en fin de texte : <!-- mails:12 cout:0.0213 -->
+  function lireTicket(t) {
+    const corps = t.body || "";
+    const mails = +(corps.match(/mails:(\d+)/) || [])[1] || 0;
+    const cout = +(corps.match(/cout:([\d.]+)/) || [])[1] || 0;
+    const detail = (corps.match(/attendent d'être triés \(([^)]*)\)/) || [])[1] || "";
+    return { numero: t.number, mails, cout, detail, maj: t.updated_at, corps };
+  }
+
+  let ticket = null;
+  let resultat = "";  // dernier compte rendu du robot, gardé à l'écran après actualisation
+
+  function montrer(ecran) {
+    $("reglage").hidden = ecran !== "reglage";
+    $("tableau").hidden = ecran !== "tableau";
+  }
+  function message(id, texte, genre) {
+    const m = $(id);
+    m.hidden = !texte;
+    m.textContent = texte || "";
+    m.className = "msg" + (genre ? " " + genre : "");
+  }
+
+  async function charger() {
+    if (!lireCle()) { montrer("reglage"); return; }
+    montrer("tableau");
+    $("maj").textContent = "Mise à jour…";
+    try {
+      const [ouverts, depenses, config] = await Promise.all([
+        gh("/issues?state=open&per_page=50"),
+        fichier("data/depenses.json").catch(() => ({})),
+        fichier("config.json").catch(() => ({}))
+      ]);
+      afficherTri(ouverts.filter(t => !t.pull_request && t.labels.some(l => l.name === "a-valider-tri")));
+      afficherBudget(depenses, config);
+      afficherAutres(ouverts.filter(t => !t.pull_request && !t.labels.some(l => l.name === "a-valider-tri")));
+      $("maj").textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    } catch (e) {
+      if (e.message === "cle") {
+        ecrireCle("");
+        montrer("reglage");
+        message("msgcle", "Ta clé n'est plus acceptée par GitHub (expirée ou supprimée). Colle une nouvelle clé.", "err");
+      } else {
+        $("maj").textContent = "";
+        message("msgtri", "Impossible de joindre GitHub. Vérifie ta connexion puis appuie sur Actualiser.\n(" + e.message + ")", "err");
+      }
+    }
+  }
+
+  function afficherTri(tickets) {
+    $("confirmer").hidden = true;
+    message("msgtri", resultat, "ok");
+    ticket = tickets.length ? lireTicket(tickets[0]) : null;
+    if (!ticket || !ticket.mails) {
+      $("nb").textContent = "0";
+      $("nbtexte").textContent = "Rien à trier pour l'instant. L'assistant recompte toutes les heures, gratuitement.";
+      $("prix").textContent = $("detail").textContent = "";
+      $("gros").hidden = $("valider").hidden = true;
+      return;
+    }
+    $("nb").textContent = ticket.mails;
+    $("nbtexte").textContent = ticket.mails > 1 ? "mails attendent d'être triés" : "mail attend d'être trié";
+    $("prix").textContent = "Prix estimé : " + prixTri(ticket.cout);
+    $("detail").textContent = (ticket.detail ? ticket.detail + " · " : "") + "compté " + depuis(ticket.maj);
+    $("gros").hidden = ticket.mails <= 300;
+    $("gros").textContent = "Attention : plus de 300 mails. Tout trier coûtera environ " + prixTri(ticket.cout) + ".";
+    $("valider").hidden = false;
+    $("valider").disabled = false;
+    $("valider").textContent = "Valider le tri · " + prixTri(ticket.cout);
+  }
+
+  function afficherBudget(depenses, config) {
+    const d = new Date();
+    const mois = d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
+    const total = (depenses[mois] || {}).total || 0;
+    const limite = +config.budget_mensuel_dollars || 3;
+    const part = Math.min(100, total / limite * 100);
+    $("rempli").style.width = part + "%";
+    $("barre").className = "bar" + (part >= 80 ? " haut" : "");
+    $("depense").textContent = dollars(total) + " dépensés";
+    $("limite").textContent = "limite " + dollars(limite);
+  }
+
+  function afficherAutres(tickets) {
+    $("autres").hidden = !tickets.length;
+    $("liste").innerHTML = "";
+    for (const t of tickets) {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = lien(t.number);
+      a.textContent = t.title;
+      const s = document.createElement("span");
+      s.textContent = "Ticket n°" + t.number + " · " + depuis(t.updated_at) + " · ouvrir sur GitHub";
+      a.append(s);
+      li.append(a);
+      $("liste").append(li);
+    }
+  }
+
+  // Étape 1 du bouton : on relit le ticket et on redit le prix exact avant de demander « Oui ».
+  $("valider").addEventListener("click", async () => {
+    $("valider").disabled = true;
+    try {
+      const frais = lireTicket(await gh("/issues/" + ticket.numero));
+      const change = frais.mails !== ticket.mails || frais.cout !== ticket.cout;
+      ticket = frais;
+      $("valider").hidden = true;
+      $("confirmer").hidden = false;
+      $("question").textContent = (change ? "Le compte vient de changer. " : "") +
+        "L'IA va trier " + ticket.mails + " mail" + (ticket.mails > 1 ? "s" : "") +
+        " pour environ " + prixTri(ticket.cout) + ". Tu confirmes ?";
+    } catch (e) {
+      $("valider").disabled = false;
+      message("msgtri", "Impossible de relire le ticket : " + e.message, "err");
+    }
+  });
+  $("non").addEventListener("click", () => {
+    $("confirmer").hidden = true;
+    $("valider").hidden = false;
+    $("valider").disabled = false;
+  });
+
+  // Étape 2 : exactement comme à la main sur GitHub, on coche la case 1 et on ferme le ticket.
+  $("oui").addEventListener("click", async () => {
+    $("oui").disabled = $("non").disabled = true;
+    try {
+      const corps = ticket.corps.replace(/^(\s*[-*]) \[ \] 1\./m, "$1 [x] 1.");
+      await gh("/issues/" + ticket.numero, { method: "PATCH", body: JSON.stringify({ body: corps, state: "closed" }) });
+      $("confirmer").hidden = true;
+      message("msgtri", "C'est validé. Le tri démarre dans la minute, je t'affiche le résultat ici dès qu'il arrive.", "ok");
+      attendreResultat(ticket.numero, 0);
+    } catch (e) {
+      message("msgtri", "La validation n'est pas passée, rien n'a été dépensé.\n(" + e.message + ")", "err");
+    } finally {
+      $("oui").disabled = $("non").disabled = false;
+    }
+  });
+
+  // Le robot écrit son compte rendu en commentaire du ticket : on le guette pendant 10 min.
+  async function attendreResultat(numero, essai) {
+    if (essai > 30) {
+      message("msgtri", "Le tri prend du temps. Le résultat s'affichera dans le ticket n°" + numero + ".", "ok");
+      return;
+    }
+    setTimeout(async () => {
+      try {
+        const coms = await gh("/issues/" + numero + "/comments?per_page=20");
+        const robot = coms.filter(c => c.user && c.user.type === "Bot").pop();
+        if (robot) {
+          resultat = robot.body.replace(/\*\*/g, "");
+          message("msgtri", resultat, "ok");
+          setTimeout(charger, 4000);
+          return;
+        }
+      } catch {}
+      attendreResultat(numero, essai + 1);
+    }, 20000);
+  }
+
+  $("formcle").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const v = $("cle").value.trim();
+    if (!v) return;
+    ecrireCle(v);
+    message("msgcle", "Vérification…");
+    try {
+      await gh("");
+      $("cle").value = "";
+      message("msgcle", "");
+      charger();
+    } catch (e) {
+      ecrireCle("");
+      message("msgcle", e.message === "cle" ? "GitHub refuse cette clé. Vérifie que tu l'as copiée en entier."
+        : "Cette clé ne donne pas accès au dépôt tri-mails-ia (" + e.message + ").", "err");
+    }
+  });
+  $("actualiser").addEventListener("click", charger);
+  $("oublier").addEventListener("click", () => { ecrireCle(""); message("msgcle", ""); montrer("reglage"); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && lireCle()) charger(); });
+
+  charger();
+}
+</script>
+</body>
+</html>
